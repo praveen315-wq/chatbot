@@ -1,0 +1,1531 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PDF_CHATBOT — Editorial AI Document Studio</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Space Grotesk, Plus Jakarta Sans, JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- PDF.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS: PAPER (LIGHT) & MIDNIGHT INK (DARK)
+       ========================================================================== */
+    :root, [data-theme="light"] {
+      --bg-canvas: #FAF8F5;
+      --bg-surface: #FFFFFF;
+      --bg-surface-muted: #F3EFEA;
+      --bg-dock: rgba(255, 255, 255, 0.86);
+      --text-primary: #18181B;
+      --text-secondary: #52525B;
+      --text-muted: #71717A;
+      --border-subtle: rgba(24, 24, 27, 0.08);
+      --border-strong: rgba(24, 24, 27, 0.14);
+
+      --accent-coral: #FF5C35;
+      --accent-coral-soft: rgba(255, 92, 53, 0.11);
+      --accent-indigo: #4F46E5;
+      --accent-indigo-soft: rgba(79, 70, 229, 0.1);
+      --accent-teal: #0D9488;
+      --accent-teal-soft: rgba(13, 148, 136, 0.1);
+
+      --shadow-bento: 0 10px 30px -10px rgba(24, 24, 27, 0.07), 0 2px 6px -1px rgba(24, 24, 27, 0.04);
+      --shadow-bento-hover: 0 18px 38px -12px rgba(24, 24, 27, 0.12), 0 4px 12px -2px rgba(24, 24, 27, 0.05);
+      --shadow-dock: 0 12px 32px -8px rgba(24, 24, 27, 0.12);
+      --blob-opacity: 0.34;
+    }
+
+    [data-theme="dark"] {
+      --bg-canvas: #0E1016;
+      --bg-surface: #161923;
+      --bg-surface-muted: #1E2230;
+      --bg-dock: rgba(22, 25, 35, 0.86);
+      --text-primary: #F4F4F5;
+      --text-secondary: #A1A1AA;
+      --text-muted: #71717A;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+
+      --accent-coral: #FF6B47;
+      --accent-coral-soft: rgba(255, 107, 71, 0.16);
+      --accent-indigo: #6366F1;
+      --accent-indigo-soft: rgba(99, 102, 241, 0.18);
+      --accent-teal: #14B8A6;
+      --accent-teal-soft: rgba(20, 184, 166, 0.16);
+
+      --shadow-bento: 0 14px 34px -12px rgba(0, 0, 0, 0.55);
+      --shadow-bento-hover: 0 20px 44px -12px rgba(0, 0, 0, 0.7);
+      --shadow-dock: 0 16px 36px -8px rgba(0, 0, 0, 0.65);
+      --blob-opacity: 0.18;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      overflow: hidden;
+      transition: background-color 0.4s ease, color 0.3s ease;
+    }
+
+    .font-display { font-family: 'Space Grotesk', sans-serif; }
+    .font-mono-code { font-family: 'JetBrains Mono', monospace; }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(113, 113, 122, 0.3); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--accent-coral); }
+
+    /* ==========================================================================
+       2. SOFT DRIFTING MESH GRADIENT BLOBS
+       ========================================================================== */
+    .mesh-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .mesh-blob {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(95px);
+      opacity: var(--blob-opacity);
+      animation: driftBlob 24s ease-in-out infinite alternate;
+      transition: opacity 0.4s ease;
+    }
+    .mesh-blob-1 {
+      width: 520px; height: 520px;
+      top: -160px; left: -120px;
+      background: radial-gradient(circle, #FF5C35 0%, transparent 70%);
+    }
+    .mesh-blob-2 {
+      width: 560px; height: 560px;
+      bottom: -200px; right: -120px;
+      background: radial-gradient(circle, #4F46E5 0%, transparent 70%);
+      animation-delay: -8s;
+      animation-duration: 28s;
+    }
+    .mesh-blob-3 {
+      width: 420px; height: 420px;
+      top: 38%; left: 42%;
+      background: radial-gradient(circle, #0D9488 0%, transparent 70%);
+      animation-delay: -14s;
+      animation-duration: 30s;
+    }
+    @keyframes driftBlob {
+      0% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(55px, -38px) scale(1.09); }
+      100% { transform: translate(-40px, 48px) scale(0.96); }
+    }
+
+    /* ==========================================================================
+       3. BENTO SURFACES & TACTILE BUTTONS
+       ========================================================================== */
+    .bento-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-bento);
+      transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+    .bento-card:hover {
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-bento-hover);
+    }
+
+    .dock-surface {
+      background: var(--bg-dock);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-dock);
+    }
+
+    .btn-coral {
+      background: var(--accent-coral);
+      color: #fff;
+      font-weight: 600;
+      box-shadow: 0 8px 20px -6px rgba(255, 92, 53, 0.55);
+      transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, filter 0.2s ease;
+    }
+    .btn-coral:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.05);
+      box-shadow: 0 12px 24px -6px rgba(255, 92, 53, 0.65);
+    }
+    .btn-coral:active { transform: translateY(0) scale(0.98); }
+
+    .btn-soft {
+      background: var(--bg-surface-muted);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      transition: all 0.2s ease;
+    }
+    .btn-soft:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-1px);
+    }
+
+    /* Animated Pill Indicator on Top Dock */
+    .tab-pill-indicator {
+      position: absolute;
+      top: 4px;
+      bottom: 4px;
+      border-radius: 999px;
+      background: var(--bg-surface);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+      border: 1px solid var(--border-subtle);
+      transition: transform 0.32s cubic-bezier(0.34, 1.4, 0.64, 1), width 0.32s cubic-bezier(0.34, 1.4, 0.64, 1);
+      z-index: 0;
+    }
+
+    /* ==========================================================================
+       4. 3D STACKED PDF HERO & STAGGERED ENTRANCES
+       ========================================================================== */
+    .pdf-stack-wrap {
+      perspective: 1000px;
+      width: 150px;
+      height: 175px;
+      position: relative;
+      cursor: pointer;
+    }
+    .pdf-sheet {
+      position: absolute;
+      inset: 0;
+      border-radius: 18px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 16px 36px -12px rgba(24, 24, 27, 0.16);
+      transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .pdf-sheet-1 {
+      transform: rotate(-10deg) translate(-16px, 8px);
+      background: var(--accent-indigo-soft);
+      border-color: rgba(79, 70, 229, 0.25);
+    }
+    .pdf-sheet-2 {
+      transform: rotate(7deg) translate(14px, 4px);
+      background: var(--accent-teal-soft);
+      border-color: rgba(13, 148, 136, 0.25);
+    }
+    .pdf-sheet-3 {
+      transform: rotate(-1deg) translate(0, 0);
+      animation: floatSheet 4s ease-in-out infinite;
+    }
+    .pdf-stack-wrap:hover .pdf-sheet-1 { transform: rotate(-16deg) translate(-28px, 6px); }
+    .pdf-stack-wrap:hover .pdf-sheet-2 { transform: rotate(14deg) translate(28px, 2px); }
+    .pdf-stack-wrap:hover .pdf-sheet-3 { transform: translateY(-10px) scale(1.04); }
+
+    @keyframes floatSheet {
+      0%, 100% { transform: translateY(0) rotate(-1deg); }
+      50% { transform: translateY(-7px) rotate(1deg); }
+    }
+
+    .stagger-in {
+      animation: slideFadeUp 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    @keyframes slideFadeUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ==========================================================================
+       5. 3D FLIPPABLE FLASHCARDS
+       ========================================================================== */
+    .flashcard-scene {
+      perspective: 1200px;
+      width: 100%;
+      max-width: 560px;
+      height: 310px;
+    }
+    .flashcard-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+      cursor: pointer;
+    }
+    .flashcard-inner.is-flipped {
+      transform: rotateY(180deg);
+    }
+    .flashcard-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 28px;
+      padding: 32px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-bento-hover);
+    }
+    .flashcard-front {
+      background: var(--bg-surface);
+    }
+    .flashcard-back {
+      background: linear-gradient(145deg, var(--accent-indigo), #3730A3);
+      color: #fff;
+      transform: rotateY(180deg);
+    }
+
+    /* ==========================================================================
+       6. CHAT MARKDOWN, TYPING DOTS & HIGHLIGHTS
+       ========================================================================== */
+    .prose-chat h1, .prose-chat h2, .prose-chat h3 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      margin: 0.6rem 0 0.3rem;
+      color: var(--text-primary);
+    }
+    .prose-chat h3 { font-size: 0.98rem; }
+    .prose-chat p { margin-bottom: 0.5rem; line-height: 1.65; }
+    .prose-chat ul, .prose-chat ol { margin-left: 1.25rem; margin-bottom: 0.55rem; line-height: 1.6; }
+    .prose-chat ul { list-style-type: disc; }
+    .prose-chat strong { font-weight: 700; }
+    .prose-chat code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85em;
+      background: var(--bg-surface-muted);
+      padding: 0.1rem 0.35rem;
+      border-radius: 6px;
+      color: var(--accent-indigo);
+    }
+    .prose-chat blockquote {
+      border-left: 3px solid var(--accent-coral);
+      padding-left: 0.85rem;
+      margin: 0.5rem 0;
+      color: var(--text-secondary);
+      font-style: italic;
+    }
+
+    .typing-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--accent-coral);
+      animation: bounceDot 1.1s infinite ease-in-out;
+    }
+    .typing-dot:nth-child(2) { animation-delay: 0.15s; background: var(--accent-indigo); }
+    .typing-dot:nth-child(3) { animation-delay: 0.3s; background: var(--accent-teal); }
+    @keyframes bounceDot {
+      0%, 80%, 100% { transform: translateY(0); opacity: 0.5; }
+      40% { transform: translateY(-7px); opacity: 1; }
+    }
+
+    mark.search-hl {
+      background: rgba(255, 92, 53, 0.28);
+      color: inherit;
+      padding: 1px 3px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+
+    /* Confetti Canvas */
+    #confettiCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 90;
+    }
+
+    /* Voice Pulse */
+    .mic-active {
+      background: var(--accent-coral) !important;
+      color: #fff !important;
+      animation: micGlow 1.1s infinite;
+    }
+    @keyframes micGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(255, 92, 53, 0.55); }
+      50% { box-shadow: 0 0 0 10px rgba(255, 92, 53, 0); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Soft Drifting Mesh Gradient Background -->
+  <div class="mesh-bg" aria-hidden="true">
+    <div class="mesh-blob mesh-blob-1"></div>
+    <div class="mesh-blob mesh-blob-2"></div>
+    <div class="mesh-blob mesh-blob-3"></div>
+  </div>
+
+  <!-- Confetti Burst Canvas -->
+  <canvas id="confettiCanvas" aria-hidden="true"></canvas>
+
+  <!-- Main Shell -->
+  <div class="relative z-10 flex flex-col h-screen w-full overflow-hidden">
+
+    <!-- ====================================================================
+         FLOATING TOP DOCK NAVIGATION
+         ==================================================================== -->
+    <header class="px-3 sm:px-6 pt-3 pb-2 flex-shrink-0">
+      <div class="dock-surface max-w-[1440px] mx-auto rounded-full px-3 sm:px-5 py-2 flex items-center justify-between gap-2">
+        <!-- Brand + Mobile Library Toggle -->
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button id="toggleDrawerBtn" class="lg:hidden p-2 rounded-full btn-soft cursor-pointer" title="Open Library">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"/></svg>
+          </button>
+
+          <div class="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 text-white shadow-md" style="background: linear-gradient(135deg, var(--accent-coral), var(--accent-indigo));">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+            </svg>
+          </div>
+          <div class="hidden sm:block min-w-0">
+            <div class="font-display font-bold text-sm tracking-tight leading-none">PDF_CHATBOT</div>
+            <div id="activeDocTopBadge" class="text-[11px] font-mono-code truncate max-w-[160px] mt-0.5" style="color: var(--text-muted);">No PDF loaded</div>
+          </div>
+        </div>
+
+        <!-- Animated Segmented Tabs -->
+        <nav id="tabNav" class="relative flex items-center p-1 rounded-full overflow-x-auto" style="background: var(--bg-surface-muted); border: 1px solid var(--border-subtle);">
+          <div id="tabPillIndicator" class="tab-pill-indicator"></div>
+          <button data-tab="chat" class="tab-btn relative z-10 px-3 sm:px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer">Chat Studio</button>
+          <button data-tab="reader" class="tab-btn relative z-10 px-3 sm:px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer">PDF Reader</button>
+          <button data-tab="insights" class="tab-btn relative z-10 px-3 sm:px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer">Key Insights</button>
+          <button data-tab="flashcards" class="tab-btn relative z-10 px-3 sm:px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer">Flashcards</button>
+        </nav>
+
+        <!-- Right Actions -->
+        <div class="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+          <button id="settingsBtn" title="API Key Settings" class="p-2 rounded-full btn-soft cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15a3 3 0 100-6 3 3 0 000 6z"/><path stroke-linecap="round" stroke-linejoin="round" d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+          </button>
+
+          <button id="themeToggleBtn" title="Toggle Paper / Midnight Ink Theme" class="p-2 rounded-full btn-soft cursor-pointer">
+            <span id="themeIconSun" class="hidden">☀️</span>
+            <span id="themeIconMoon">🌙</span>
+          </button>
+
+          <button id="topUploadBtn" class="btn-coral px-3 sm:px-4 py-2 rounded-full text-xs flex items-center gap-1.5 cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            <span class="hidden sm:inline">Upload PDF</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ====================================================================
+         BODY: COLLAPSIBLE LEFT LIBRARY RAIL + ACTIVE TAB WORKSPACE
+         ==================================================================== -->
+    <div class="flex-1 flex max-w-[1440px] w-full mx-auto px-3 sm:px-6 pb-4 pt-1 gap-4 min-h-0 overflow-hidden">
+
+      <!-- Mobile Backdrop -->
+      <div id="drawerBackdrop" class="fixed inset-0 bg-black/40 backdrop-blur-xs z-30 hidden lg:hidden"></div>
+
+      <!-- LEFT RAIL: MULTI-PDF LIBRARY -->
+      <aside id="libraryDrawer" class="fixed lg:static inset-y-0 left-0 z-40 w-[290px] xl:w-[310px] flex-shrink-0 -translate-x-full lg:translate-x-0 transition-transform duration-300 flex flex-col gap-3 p-3 lg:p-0 h-full overflow-hidden" style="background: var(--bg-canvas);">
+        <div class="bento-card rounded-3xl p-4 flex flex-col h-full overflow-hidden">
+          <div class="flex items-center justify-between mb-3">
+            <span class="font-display font-bold text-sm">Document Library</span>
+            <button id="closeDrawerBtn" class="lg:hidden p-1.5 rounded-full btn-soft cursor-pointer">✕</button>
+          </div>
+
+          <!-- Drag & Drop Zone -->
+          <div id="dropzone" class="rounded-2xl border-2 border-dashed p-4 text-center cursor-pointer transition-all hover:scale-[1.01]" style="border-color: var(--border-strong); background: var(--bg-surface-muted);">
+            <input id="fileInput" type="file" accept="application/pdf,.pdf" class="hidden" multiple />
+            <div class="w-10 h-10 mx-auto mb-2 rounded-2xl flex items-center justify-center" style="background: var(--accent-coral-soft); color: var(--accent-coral);">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+            </div>
+            <p class="text-xs font-semibold">Drop PDF or <span style="color: var(--accent-coral);">Browse</span></p>
+            <p class="text-[10px] mt-0.5" style="color: var(--text-muted);">Local PDF.js text extraction</p>
+          </div>
+
+          <!-- Animated 4-Step Ingestion Pipeline -->
+          <div id="pipelineCard" class="hidden mt-3 p-3 rounded-2xl" style="background: var(--bg-surface-muted); border: 1px solid var(--border-subtle);">
+            <div class="flex items-center justify-between text-[10px] font-mono-code mb-2">
+              <span id="pipelineLabel" class="font-semibold" style="color: var(--accent-indigo);">Uploading...</span>
+              <span id="pipelinePct">0%</span>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5 mb-2">
+              <div class="pipe-step text-center text-[9px] font-bold py-1 rounded-lg bg-white/60 dark:bg-white/10" data-step="0">1. Upload</div>
+              <div class="pipe-step text-center text-[9px] font-bold py-1 rounded-lg bg-white/60 dark:bg-white/10" data-step="1">2. Extract</div>
+              <div class="pipe-step text-center text-[9px] font-bold py-1 rounded-lg bg-white/60 dark:bg-white/10" data-step="2">3. Chunk</div>
+              <div class="pipe-step text-center text-[9px] font-bold py-1 rounded-lg bg-white/60 dark:bg-white/10" data-step="3">4. Ready</div>
+            </div>
+            <div class="w-full h-1.5 rounded-full overflow-hidden" style="background: var(--border-subtle);">
+              <div id="pipelineBar" class="h-full rounded-full transition-all duration-300" style="width: 0%; background: linear-gradient(90deg, var(--accent-coral), var(--accent-indigo), var(--accent-teal));"></div>
+            </div>
+          </div>
+
+          <!-- Demo Handbook Button -->
+          <button id="loadDemoBtn" class="mt-3 w-full py-2.5 px-3 rounded-2xl text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition hover:scale-[1.01]" style="background: var(--accent-indigo-soft); color: var(--accent-indigo); border: 1px solid rgba(79,70,229,0.2);">
+            <span>⚡ Load Demo Handbook</span>
+          </button>
+
+          <!-- Document List -->
+          <div class="mt-4 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider" style="color: var(--text-muted);">
+            <span>Uploaded PDFs</span>
+            <span id="docCount" class="font-mono-code">0</span>
+          </div>
+          <div id="docList" class="mt-2 flex-1 overflow-y-auto space-y-2 pr-1"></div>
+
+          <!-- Live Stats Bento -->
+          <div class="mt-3 pt-3 border-t grid grid-cols-3 gap-2 text-center" style="border-color: var(--border-subtle);">
+            <div class="p-2 rounded-xl" style="background: var(--bg-surface-muted);">
+              <div class="text-[10px]" style="color: var(--text-muted);">Pages</div>
+              <div id="statPages" class="font-mono-code font-bold text-sm">0</div>
+            </div>
+            <div class="p-2 rounded-xl" style="background: var(--bg-surface-muted);">
+              <div class="text-[10px]" style="color: var(--text-muted);">Words</div>
+              <div id="statWords" class="font-mono-code font-bold text-sm">0</div>
+            </div>
+            <div class="p-2 rounded-xl" style="background: var(--bg-surface-muted);">
+              <div class="text-[10px]" style="color: var(--text-muted);">Read</div>
+              <div id="statRead" class="font-mono-code font-bold text-sm">0m</div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- MAIN WORKSPACE AREA -->
+      <main class="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+
+        <!-- ==============================================================
+             TAB 1: CHAT STUDIO
+             ============================================================== -->
+        <section id="tab-chat" class="tab-panel flex-1 flex flex-col bento-card rounded-3xl overflow-hidden">
+          <!-- Persona Selector Header -->
+          <div class="px-4 sm:px-6 py-3 border-b flex flex-wrap items-center justify-between gap-2" style="border-color: var(--border-subtle);">
+            <div class="flex items-center gap-1.5 overflow-x-auto">
+              <span class="text-[11px] font-semibold mr-1" style="color: var(--text-muted);">Persona:</span>
+              <button data-persona="tutor" class="persona-pill px-3 py-1 rounded-full text-xs font-semibold cursor-pointer transition" style="background: var(--accent-coral); color: #fff;">🎓 Tutor</button>
+              <button data-persona="summarizer" class="persona-pill px-3 py-1 rounded-full text-xs font-semibold cursor-pointer transition btn-soft">📝 Summarizer</button>
+              <button data-persona="eli5" class="persona-pill px-3 py-1 rounded-full text-xs font-semibold cursor-pointer transition btn-soft">🧒 ELI5</button>
+              <button data-persona="analyst" class="persona-pill px-3 py-1 rounded-full text-xs font-semibold cursor-pointer transition btn-soft">🔍 Critical Analyst</button>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="exportChatBtn" class="px-3 py-1.5 rounded-full text-[11px] font-semibold btn-soft cursor-pointer">Export Chat</button>
+              <button id="clearChatBtn" class="px-3 py-1.5 rounded-full text-[11px] font-semibold btn-soft cursor-pointer hover:text-rose-500">Clear</button>
+            </div>
+          </div>
+
+          <!-- Chat Scroll Area -->
+          <div id="chatScroll" class="flex-1 overflow-y-auto px-4 sm:px-6 py-5 space-y-4">
+            <!-- Hero Empty State with 3D Stacked PDF Pages -->
+            <div id="chatHero" class="h-full flex flex-col items-center justify-center text-center py-4 max-w-lg mx-auto">
+              <div class="pdf-stack-wrap mb-7" id="heroStack" title="Hover or click to load demo PDF">
+                <div class="pdf-sheet pdf-sheet-1"></div>
+                <div class="pdf-sheet pdf-sheet-2"></div>
+                <div class="pdf-sheet pdf-sheet-3">
+                  <div class="w-10 h-10 rounded-xl flex items-center justify-center text-white" style="background: var(--accent-coral);">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                  </div>
+                  <div class="h-2 rounded-full w-full" style="background: var(--bg-surface-muted);"></div>
+                  <div class="h-2 rounded-full w-4/5" style="background: var(--accent-indigo-soft);"></div>
+                  <div class="h-2 rounded-full w-full" style="background: var(--bg-surface-muted);"></div>
+                  <div class="h-2 rounded-full w-3/5" style="background: var(--accent-teal-soft);"></div>
+                </div>
+              </div>
+
+              <h1 class="font-display text-2xl sm:text-3xl font-bold tracking-tight mb-2">
+                Chat with your PDFs, <span style="color: var(--accent-coral);">beautifully.</span>
+              </h1>
+              <p class="text-xs sm:text-sm mb-6" style="color: var(--text-secondary);">
+                Upload any PDF or load the interactive AI & Space Tech Handbook to ask questions, jump to cited pages, generate insights, and study with 3D flashcards.
+              </p>
+
+              <div class="flex flex-wrap justify-center gap-2.5">
+                <button id="heroDemoBtn" class="btn-coral px-5 py-2.5 rounded-full text-xs cursor-pointer">⚡ Load Demo Handbook</button>
+                <button id="heroUploadBtn" class="btn-soft px-5 py-2.5 rounded-full text-xs font-semibold cursor-pointer">Upload Your PDF</button>
+              </div>
+            </div>
+
+            <!-- Messages Container -->
+            <div id="messagesList" class="max-w-3xl mx-auto space-y-4"></div>
+          </div>
+
+          <!-- Quick Prompts & Composer -->
+          <div class="px-4 sm:px-6 pb-4 pt-2 border-t" style="border-color: var(--border-subtle);">
+            <div class="max-w-3xl mx-auto space-y-2.5">
+              <div id="quickPrompts" class="flex items-center gap-2 overflow-x-auto pb-1">
+                <button data-q="Summarize the key ideas of this document in clear bullet points." class="quick-chip flex-shrink-0 px-3 py-1.5 rounded-full text-[11px] font-medium btn-soft cursor-pointer">✨ Summarize key ideas</button>
+                <button data-q="What are the most important numbers, dates, or benchmarks mentioned?" class="quick-chip flex-shrink-0 px-3 py-1.5 rounded-full text-[11px] font-medium btn-soft cursor-pointer">📊 Key metrics & dates</button>
+                <button data-q="Explain the main concept like I am 5 years old with an analogy." class="quick-chip flex-shrink-0 px-3 py-1.5 rounded-full text-[11px] font-medium btn-soft cursor-pointer">🧒 Explain with analogy</button>
+                <button data-q="List the action items or future predictions from this PDF." class="quick-chip flex-shrink-0 px-3 py-1.5 rounded-full text-[11px] font-medium btn-soft cursor-pointer">🚀 Action items</button>
+              </div>
+
+              <div class="flex items-end gap-2 p-2 rounded-2xl border transition-all focus-within:ring-2" style="background: var(--bg-surface-muted); border-color: var(--border-strong); --tw-ring-color: var(--accent-coral-soft);">
+                <button id="voiceInputBtn" title="Voice Input" class="p-2.5 rounded-xl btn-soft cursor-pointer flex-shrink-0">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path stroke-linecap="round" stroke-linejoin="round" d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8"/></svg>
+                </button>
+                <textarea id="chatInput" rows="1" placeholder="Ask anything about your PDF... (Enter to send)" class="flex-1 bg-transparent resize-none outline-none text-sm py-2 px-1 max-h-32"></textarea>
+                <button id="sendBtn" class="btn-coral px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer flex-shrink-0">
+                  <span>Send</span>
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-7-7l7 7-7 7"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==============================================================
+             TAB 2: PDF READER
+             ============================================================== -->
+        <section id="tab-reader" class="tab-panel hidden flex-1 flex flex-col bento-card rounded-3xl overflow-hidden">
+          <!-- Reader Toolbar -->
+          <div class="px-4 py-2.5 border-b flex flex-wrap items-center justify-between gap-2" style="border-color: var(--border-subtle);">
+            <div class="flex items-center gap-1.5">
+              <button id="prevPageBtn" class="px-2.5 py-1.5 rounded-xl btn-soft text-xs font-bold cursor-pointer">‹</button>
+              <div class="flex items-center gap-1 text-xs font-mono-code">
+                <input id="pageInput" type="number" min="1" value="1" class="w-12 text-center py-1 rounded-lg border bg-transparent" style="border-color: var(--border-strong);" />
+                <span style="color: var(--text-muted);">/ <span id="pageTotalLabel">0</span></span>
+              </div>
+              <button id="nextPageBtn" class="px-2.5 py-1.5 rounded-xl btn-soft text-xs font-bold cursor-pointer">›</button>
+              <div class="h-5 w-px mx-1" style="background: var(--border-subtle);"></div>
+              <button id="zoomOutBtn" class="px-2.5 py-1.5 rounded-xl btn-soft text-xs font-bold cursor-pointer">−</button>
+              <span id="zoomPct" class="text-xs font-mono-code w-11 text-center">100%</span>
+              <button id="zoomInBtn" class="px-2.5 py-1.5 rounded-xl btn-soft text-xs font-bold cursor-pointer">+</button>
+            </div>
+
+            <div class="flex items-center gap-2 flex-1 sm:flex-initial justify-end">
+              <div class="relative flex-1 sm:w-48">
+                <input id="readerSearchInput" type="text" placeholder="Search keyword..." class="w-full pl-3 pr-10 py-1.5 rounded-xl border text-xs bg-transparent outline-none" style="border-color: var(--border-strong);" />
+                <span id="readerSearchCount" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono-code" style="color: var(--accent-coral);"></span>
+              </div>
+              <button id="askAboutPageBtn" class="btn-coral px-3 py-1.5 rounded-xl text-xs whitespace-nowrap cursor-pointer">Ask AI About Page</button>
+            </div>
+          </div>
+
+          <div class="flex-1 flex min-h-0 overflow-hidden">
+            <!-- Thumbnail / Page Outline Strip -->
+            <div id="pageStrip" class="hidden sm:flex flex-col w-28 border-r overflow-y-auto p-2.5 gap-2" style="border-color: var(--border-subtle); background: var(--bg-surface-muted);"></div>
+
+            <!-- Page Canvas / Styled Text Reader -->
+            <div class="flex-1 overflow-auto p-4 sm:p-6 flex flex-col items-center" style="background: var(--bg-surface-muted);">
+              <canvas id="pdfCanvas" class="hidden rounded-2xl shadow-xl border max-w-full" style="border-color: var(--border-strong);"></canvas>
+              <article id="styledPageCard" class="w-full max-w-2xl bento-card rounded-2xl p-6 sm:p-10 text-sm leading-relaxed whitespace-pre-wrap">
+                Load a PDF or click <strong>Load Demo Handbook</strong> to inspect pages here.
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==============================================================
+             TAB 3: KEY INSIGHTS (BENTO DASHBOARD)
+             ============================================================== -->
+        <section id="tab-insights" class="tab-panel hidden flex-1 overflow-y-auto pr-1">
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-4 pb-4">
+            <!-- Executive Summary Card -->
+            <div class="md:col-span-8 bento-card rounded-3xl p-6 stagger-in">
+              <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full" style="background: var(--accent-coral);"></span>
+                  <h2 class="font-display font-bold text-lg">Executive Summary</h2>
+                </div>
+                <button id="regenInsightsBtn" class="btn-soft px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer">↻ Refresh</button>
+              </div>
+              <div id="insightSummary" class="prose-chat text-sm" style="color: var(--text-secondary);">
+                Load a document to generate an executive summary automatically.
+              </div>
+            </div>
+
+            <!-- Topic Breakdown Card -->
+            <div class="md:col-span-4 bento-card rounded-3xl p-6 stagger-in" style="animation-delay: 0.08s;">
+              <div class="flex items-center gap-2 mb-4">
+                <span class="w-2.5 h-2.5 rounded-full" style="background: var(--accent-indigo);"></span>
+                <h2 class="font-display font-bold text-lg">Topic Mix</h2>
+              </div>
+              <div id="insightTopics" class="space-y-3"></div>
+            </div>
+
+            <!-- Key Takeaways Card -->
+            <div class="md:col-span-6 bento-card rounded-3xl p-6 stagger-in" style="animation-delay: 0.14s;">
+              <div class="flex items-center gap-2 mb-3">
+                <span class="w-2.5 h-2.5 rounded-full" style="background: var(--accent-teal);"></span>
+                <h2 class="font-display font-bold text-lg">Key Takeaways</h2>
+              </div>
+              <ul id="insightTakeaways" class="space-y-2.5 text-sm" style="color: var(--text-secondary);"></ul>
+            </div>
+
+            <!-- Glossary Cards -->
+            <div class="md:col-span-6 bento-card rounded-3xl p-6 stagger-in" style="animation-delay: 0.2s;">
+              <div class="flex items-center gap-2 mb-3">
+                <span class="w-2.5 h-2.5 rounded-full" style="background: var(--accent-coral);"></span>
+                <h2 class="font-display font-bold text-lg">Glossary & Key Terms</h2>
+              </div>
+              <div id="insightGlossary" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==============================================================
+             TAB 4: 3D FLASHCARDS
+             ============================================================== -->
+        <section id="tab-flashcards" class="tab-panel hidden flex-1 bento-card rounded-3xl p-6 flex flex-col items-center justify-between overflow-y-auto">
+          <div class="w-full max-w-2xl flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="font-display font-bold text-xl">Study Flashcards</h2>
+              <p class="text-xs" style="color: var(--text-muted);">Click card or press Space to flip</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="fcProgressLabel" class="font-mono-code text-xs px-3 py-1.5 rounded-full" style="background: var(--bg-surface-muted);">0 / 0</span>
+              <button id="shuffleCardsBtn" class="btn-soft px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer">Shuffle</button>
+              <button id="regenCardsBtn" class="btn-coral px-3 py-1.5 rounded-full text-xs cursor-pointer">Regenerate</button>
+            </div>
+          </div>
+
+          <!-- Progress Bar -->
+          <div class="w-full max-w-xl h-2 rounded-full overflow-hidden my-4" style="background: var(--bg-surface-muted);">
+            <div id="fcProgressBar" class="h-full rounded-full transition-all duration-300" style="width: 0%; background: linear-gradient(90deg, var(--accent-coral), var(--accent-teal));"></div>
+          </div>
+
+          <!-- 3D Flip Scene -->
+          <div class="flashcard-scene my-2">
+            <div id="flashcardInner" class="flashcard-inner">
+              <div class="flashcard-face flashcard-front">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-mono-code font-bold uppercase tracking-wider px-2.5 py-1 rounded-full" style="background: var(--accent-coral-soft); color: var(--accent-coral);">Question</span>
+                  <span id="fcCardNum" class="text-xs font-mono-code" style="color: var(--text-muted);">#1</span>
+                </div>
+                <div id="fcFrontText" class="font-display text-xl sm:text-2xl font-bold text-center leading-snug">
+                  Load a PDF to generate interactive flashcards!
+                </div>
+                <div class="text-center text-xs" style="color: var(--text-muted);">Tap card to reveal answer →</div>
+              </div>
+              <div class="flashcard-face flashcard-back">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-mono-code font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-white/20 text-white">Answer</span>
+                  <span id="fcCitePage" class="text-xs font-mono-code text-white/80">p. 1</span>
+                </div>
+                <div id="fcBackText" class="text-base sm:text-lg font-medium text-center leading-relaxed">
+                  Your answer will appear here.
+                </div>
+                <div class="text-center text-xs text-white/75">Tap card to flip back</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Deck Controls -->
+          <div class="flex items-center gap-3 mt-4">
+            <button id="fcReviewBtn" class="btn-soft px-5 py-2.5 rounded-full text-xs font-semibold cursor-pointer">↺ Review Again</button>
+            <button id="fcFlipBtn" class="btn-soft px-5 py-2.5 rounded-full text-xs font-semibold cursor-pointer">Flip Card</button>
+            <button id="fcGotItBtn" class="px-5 py-2.5 rounded-full text-xs font-semibold text-white cursor-pointer transition hover:-translate-y-0.5" style="background: var(--accent-teal);">✓ Got It</button>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Settings Modal (Optional Gemini API Key) -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/45 backdrop-blur-xs p-4">
+    <div class="bento-card rounded-3xl p-6 max-w-md w-full space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-display font-bold text-lg">AI Engine Settings</h3>
+        <button id="closeSettingsBtn" class="p-1.5 rounded-full btn-soft cursor-pointer">✕</button>
+      </div>
+      <p class="text-xs" style="color: var(--text-secondary);">
+        By default, <strong>PDF_CHATBOT</strong> works with the runtime Gemini API and falls back seamlessly to a smart local TF-IDF retrieval engine offline. You can optionally enter your own Gemini API key below.
+      </p>
+      <input id="apiKeyInput" type="password" placeholder="AIza... (optional Gemini API key)" class="w-full px-3.5 py-2.5 rounded-xl border text-xs bg-transparent font-mono-code outline-none" style="border-color: var(--border-strong);" />
+      <div class="flex justify-end gap-2">
+        <button id="clearApiKeyBtn" class="btn-soft px-4 py-2 rounded-full text-xs cursor-pointer">Clear Key</button>
+        <button id="saveApiKeyBtn" class="btn-coral px-5 py-2 rounded-full text-xs cursor-pointer">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastStack" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <!-- ======================================================================
+       JAVASCRIPT APPLICATION CORE
+       ====================================================================== -->
+  <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    const PERSONAS = {
+      tutor: { label: 'Tutor', prompt: 'You are a warm, encouraging Tutor. Explain concepts step-by-step with clear examples from the PDF.' },
+      summarizer: { label: 'Summarizer', prompt: 'You are a crisp Executive Summarizer. Use concise bullet points and bold keywords.' },
+      eli5: { label: 'ELI5', prompt: 'Explain like the user is 5 years old using playful everyday analogies grounded in the PDF.' },
+      analyst: { label: 'Critical Analyst', prompt: 'You are a sharp Critical Analyst. Highlight evidence, metrics, risks, and logical implications.' },
+    };
+
+    const state = {
+      docs: [],
+      activeDocId: null,
+      activeTab: 'chat',
+      persona: 'tutor',
+      currentPage: 1,
+      zoom: 1.0,
+      messages: [],
+      flashcards: [],
+      fcIndex: 0,
+      fcMastered: 0,
+      isThinking: false,
+      userApiKey: '',
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    /* ------------------------------------------------------------------------
+       TOAST & CONFETTI CELEBRATION
+       ------------------------------------------------------------------------ */
+    function toast(msg, tone = 'coral') {
+      const colors = { coral: 'var(--accent-coral)', indigo: 'var(--accent-indigo)', teal: 'var(--accent-teal)' };
+      const el = document.createElement('div');
+      el.className = 'bento-card pointer-events-auto rounded-2xl px-4 py-3 text-xs font-semibold flex items-center gap-2.5 stagger-in';
+      el.innerHTML = `<span class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background:${colors[tone] || colors.coral}"></span><span>${msg}</span>`;
+      $('toastStack').appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateX(20px)';
+        el.style.transition = 'all 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 3000);
+    }
+
+    function launchConfetti() {
+      const canvas = $('confettiCanvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const palette = ['#FF5C35', '#4F46E5', '#0D9488', '#F59E0B', '#EC4899'];
+      const pieces = Array.from({ length: 85 }, () => ({
+        x: canvas.width / 2 + (Math.random() - 0.5) * 200,
+        y: canvas.height / 2 - 40,
+        vx: (Math.random() - 0.5) * 14,
+        vy: Math.random() * -12 - 4,
+        size: Math.random() * 7 + 4,
+        color: palette[Math.floor(Math.random() * palette.length)],
+        rot: Math.random() * Math.PI,
+        vrot: (Math.random() - 0.5) * 0.25,
+        life: 1,
+      }));
+      function frame() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        let alive = false;
+        pieces.forEach(p => {
+          if (p.life <= 0) return;
+          alive = true;
+          p.vy += 0.35;
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vrot;
+          p.life -= 0.012;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+          ctx.restore();
+        });
+        if (alive) requestAnimationFrame(frame);
+        else ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      frame();
+    }
+
+    /* ------------------------------------------------------------------------
+       ANIMATED TAB SWITCHING & PILL INDICATOR
+       ------------------------------------------------------------------------ */
+    function updateTabPill() {
+      const activeBtn = document.querySelector(`.tab-btn[data-tab="${state.activeTab}"]`);
+      const pill = $('tabPillIndicator');
+      if (!activeBtn || !pill) return;
+      pill.style.width = `${activeBtn.offsetWidth}px`;
+      pill.style.transform = `translateX(${activeBtn.offsetLeft - 4}px)`;
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        b.style.color = b === activeBtn ? 'var(--text-primary)' : 'var(--text-muted)';
+      });
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      $(`tab-${tab}`).classList.remove('hidden');
+      updateTabPill();
+      if (tab === 'reader') renderReader();
+      if (tab === 'insights') renderInsights();
+      if (tab === 'flashcards') renderFlashcard();
+    }
+
+    /* ------------------------------------------------------------------------
+       4-STEP DOCUMENT INGESTION PIPELINE
+       ------------------------------------------------------------------------ */
+    async function animatePipeline(stepIdx, label, pct) {
+      $('pipelineCard').classList.remove('hidden');
+      $('pipelineLabel').textContent = label;
+      $('pipelinePct').textContent = `${pct}%`;
+      $('pipelineBar').style.width = `${pct}%`;
+      document.querySelectorAll('.pipe-step').forEach(s => {
+        const i = Number(s.dataset.step);
+        if (i <= stepIdx) {
+          s.style.background = i === stepIdx ? 'var(--accent-indigo)' : 'var(--accent-teal)';
+          s.style.color = '#fff';
+        } else {
+          s.style.background = 'rgba(113,113,122,0.12)';
+          s.style.color = 'var(--text-muted)';
+        }
+      });
+    }
+
+    /* ------------------------------------------------------------------------
+       DEMO HANDBOOK LOADER
+       ------------------------------------------------------------------------ */
+    async function loadDemoHandbook() {
+      const existing = state.docs.find(d => d.isDemo);
+      if (existing) {
+        selectDoc(existing.id);
+        toast('Switched to AI & Space Tech Handbook', 'indigo');
+        return;
+      }
+
+      await animatePipeline(0, 'Uploading Handbook...', 20);
+      await new Promise(r => setTimeout(r, 220));
+      await animatePipeline(1, 'Extracting 4 pages...', 52);
+      await new Promise(r => setTimeout(r, 260));
+      await animatePipeline(2, 'Chunking knowledge...', 80);
+      await new Promise(r => setTimeout(r, 220));
+
+      const pages = [
+        {
+          num: 1,
+          text: `CHAPTER 1 — AI & SPACE TECH HANDBOOK (2026 EDITION)
+
+Autonomous AI systems are now core flight software on orbital satellites and deep-space probes. By processing telemetry directly at the edge, modern spacecraft reduce Earth-to-orbit data bandwidth requirements by 74% while detecting thermal anomalies in under 120 milliseconds.
+
+Core Innovation Pillars:
+- Edge Neural Networks: Running quantized vision models on radiation-hardened chips.
+- Self-Healing Telemetry: Predicting battery degradation months before failure.
+- Grounded Documentation: Mission engineers rely on citation-linked PDF chatbots to verify procedures.`
+        },
+        {
+          num: 2,
+          text: `CHAPTER 2 — ORBITAL DEBRIS & SUSTAINABILITY METRICS
+
+Over 36,500 trackable debris objects larger than 10 cm currently orbit Earth. AI-assisted conjunction analysis now predicts collision probabilities 7 days ahead with 96.4% precision.
+
+Key Benchmarks:
+- Average debris avoidance maneuver fuel saved: 31% per satellite year.
+- Autonomous de-orbit compliance target for LEO constellations: 2028.
+- Optical laser tracking accuracy: sub-centimeter range estimation.`
+        },
+        {
+          num: 3,
+          text: `CHAPTER 3 — LUNAR HABITATS & RESOURCE UTILIZATION
+
+Upcoming lunar missions prioritize In-Situ Resource Utilization (ISRU) to convert regolith ice into breathable oxygen and rocket propellant. Autonomous rovers map shadowed craters using synthetic aperture radar and reinforcement learning path planners.
+
+Action Items for Mission Planners:
+- Standardize modular solar-power microgrids across landing zones.
+- Deploy redundant mesh-communication relays for south-pole craters.
+- Conduct quarterly human-in-the-loop simulation drills.`
+        },
+        {
+          num: 4,
+          text: `CHAPTER 4 — GLOSSARY & SUMMARY ROADMAP
+
+Key Terms:
+- Edge AI: Running machine learning inference directly on spacecraft hardware.
+- Conjunction Analysis: Computing the closest approach between two orbiting objects.
+- ISRU: Extracting and processing local lunar or Martian materials for mission use.
+- Quantization: Compressing neural network weights to save power and memory.
+
+Summary Prediction: By 2030, over 80% of newly launched satellites will include onboard autonomous diagnostic assistants.`
+        }
+      ];
+
+      const totalWords = pages.reduce((acc, p) => acc + p.text.split(/\s+/).length, 0);
+      const doc = {
+        id: 'demo-' + Date.now(),
+        name: 'AI_Space_Tech_Handbook_2026.pdf',
+        pages,
+        totalWords,
+        pdfProxy: null,
+        isDemo: true,
+      };
+
+      state.docs.unshift(doc);
+      await animatePipeline(3, 'Ready to chat!', 100);
+      launchConfetti();
+      setTimeout(() => $('pipelineCard').classList.add('hidden'), 1200);
+
+      renderDocList();
+      selectDoc(doc.id);
+      toast('Demo Handbook loaded & ready!', 'teal');
+      addAIMessage(
+        `### Handbook Indexed! 🚀\nI've parsed **${doc.name}** (4 pages, ${totalWords} words).\n\nTry asking about **orbital debris benchmarks**, **lunar ISRU**, or switch to the **Key Insights** and **Flashcards** tabs!`,
+        [1, 2, 3, 4]
+      );
+    }
+
+    /* ------------------------------------------------------------------------
+       REAL PDF.JS UPLOAD HANDLER
+       ------------------------------------------------------------------------ */
+    async function handleFiles(files) {
+      for (const file of files) {
+        if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
+          toast(`Skipped "${file.name}" (not a PDF)`, 'coral');
+          continue;
+        }
+        try {
+          await animatePipeline(0, `Reading ${file.name}...`, 15);
+          const buf = await file.arrayBuffer();
+          const pdfProxy = await pdfjsLib.getDocument({ data: buf }).promise;
+          const pages = [];
+          let totalWords = 0;
+
+          for (let i = 1; i <= pdfProxy.numPages; i++) {
+            const page = await pdfProxy.getPage(i);
+            const tc = await page.getTextContent();
+            const text = tc.items.map(it => it.str).join(' ').replace(/\s+/g, ' ').trim();
+            pages.push({ num: i, text: text || '(No selectable text on this page.)' });
+            totalWords += text ? text.split(/\s+/).length : 0;
+            await animatePipeline(1, `Extracting page ${i}/${pdfProxy.numPages}...`, Math.round(15 + (i / pdfProxy.numPages) * 60));
+          }
+
+          await animatePipeline(2, 'Indexing semantic chunks...', 88);
+          await new Promise(r => setTimeout(r, 180));
+
+          const doc = {
+            id: 'pdf-' + Date.now() + Math.random().toString(36).slice(2, 5),
+            name: file.name,
+            pages,
+            totalWords,
+            pdfProxy,
+            isDemo: false,
+          };
+          state.docs.unshift(doc);
+          await animatePipeline(3, 'Ready!', 100);
+          launchConfetti();
+          setTimeout(() => $('pipelineCard').classList.add('hidden'), 1200);
+
+          renderDocList();
+          selectDoc(doc.id);
+          toast(`Indexed ${file.name}`, 'teal');
+          addAIMessage(`Indexed **${doc.name}** (${pages.length} pages, ${totalWords.toLocaleString()} words). Ask me anything!`, [1]);
+        } catch (err) {
+          console.error(err);
+          toast(`Failed to parse ${file.name}`, 'coral');
+          $('pipelineCard').classList.add('hidden');
+        }
+      }
+    }
+
+    /* ------------------------------------------------------------------------
+       LIBRARY & SELECTION
+       ------------------------------------------------------------------------ */
+    function getActiveDoc() {
+      return state.docs.find(d => d.id === state.activeDocId) || null;
+    }
+
+    function renderDocList() {
+      $('docCount').textContent = state.docs.length;
+      if (!state.docs.length) {
+        $('docList').innerHTML = `<div class="text-xs text-center py-6" style="color: var(--text-muted);">No PDFs yet. Upload one or load the Demo Handbook.</div>`;
+        return;
+      }
+      $('docList').innerHTML = state.docs.map(d => {
+        const active = d.id === state.activeDocId;
+        return `
+          <div data-id="${d.id}" class="doc-row group p-2.5 rounded-2xl border flex items-center gap-2.5 cursor-pointer transition" style="background: ${active ? 'var(--accent-coral-soft)' : 'var(--bg-surface-muted)'}; border-color: ${active ? 'var(--accent-coral)' : 'var(--border-subtle)'};">
+            <div class="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 text-xs font-bold" style="background: ${active ? 'var(--accent-coral)' : 'var(--bg-surface)'}; color: ${active ? '#fff' : 'var(--text-secondary)'};">PDF</div>
+            <div class="min-w-0 flex-1">
+              <div class="text-xs font-semibold truncate">${d.name}</div>
+              <div class="text-[10px] font-mono-code" style="color: var(--text-muted);">${d.pages.length} pages · ${d.totalWords} words</div>
+            </div>
+            <button data-del="${d.id}" class="del-doc opacity-0 group-hover:opacity-100 p-1 rounded-lg hover:bg-rose-500/15 text-rose-500 text-xs cursor-pointer">✕</button>
+          </div>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.doc-row').forEach(r => {
+        r.addEventListener('click', (e) => {
+          if (e.target.closest('.del-doc')) return;
+          selectDoc(r.dataset.id);
+          closeDrawer();
+        });
+      });
+      document.querySelectorAll('.del-doc').forEach(b => {
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          state.docs = state.docs.filter(d => d.id !== b.dataset.del);
+          if (state.activeDocId === b.dataset.del) state.activeDocId = state.docs[0]?.id || null;
+          renderDocList();
+          selectDoc(state.activeDocId);
+        });
+      });
+    }
+
+    function selectDoc(id) {
+      state.activeDocId = id;
+      state.currentPage = 1;
+      const doc = getActiveDoc();
+      renderDocList();
+      if (!doc) {
+        $('activeDocTopBadge').textContent = 'No PDF loaded';
+        $('statPages').textContent = '0';
+        $('statWords').textContent = '0';
+        $('statRead').textContent = '0m';
+        return;
+      }
+      $('chatHero').classList.add('hidden');
+      $('activeDocTopBadge').textContent = doc.name;
+      $('statPages').textContent = doc.pages.length;
+      $('statWords').textContent = doc.totalWords.toLocaleString();
+      $('statRead').textContent = `${Math.max(1, Math.ceil(doc.totalWords / 220))}m`;
+
+      buildFlashcards(doc);
+      if (state.activeTab === 'reader') renderReader();
+      if (state.activeTab === 'insights') renderInsights();
+      if (state.activeTab === 'flashcards') renderFlashcard();
+    }
+
+    /* ------------------------------------------------------------------------
+       MARKDOWN & CHAT
+       ------------------------------------------------------------------------ */
+    function mdToHtml(md) {
+      let s = md.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      s = s.replace(/^### (.*)$/gm, '<h3>$1</h3>');
+      s = s.replace(/^## (.*)$/gm, '<h2>$1</h2>');
+      s = s.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+      s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+      s = s.replace(/^> (.*)$/gm, '<blockquote>$1</blockquote>');
+      s = s.replace(/^- (.*)$/gm, '<li>$1</li>');
+      s = s.replace(/(<li>.*<\/li>\n?)+/g, m => `<ul>${m}</ul>`);
+      s = s.replace(/\n{2,}/g, '</p><p>').replace(/\n/g, '<br>');
+      return `<p>${s}</p>`;
+    }
+
+    function addUserMessage(text) {
+      $('chatHero').classList.add('hidden');
+      state.messages.push({ role: 'user', text });
+      const el = document.createElement('div');
+      el.className = 'flex justify-end stagger-in';
+      el.innerHTML = `<div class="rounded-2xl rounded-tr-sm px-4 py-3 max-w-[82%] text-sm text-white shadow-md" style="background: var(--accent-indigo);">${text.replace(/</g, '&lt;')}</div>`;
+      $('messagesList').appendChild(el);
+      $('chatScroll').scrollTop = $('chatScroll').scrollHeight;
+    }
+
+    function addAIMessage(text, citations = []) {
+      state.messages.push({ role: 'ai', text, citations });
+      const citeHtml = citations.length
+        ? `<div class="flex flex-wrap items-center gap-1.5 mt-3 pt-2 border-t" style="border-color: var(--border-subtle);">
+            <span class="text-[10px]" style="color: var(--text-muted);">Jump to:</span>
+            ${citations.map(p => `<button data-p="${p}" class="cite-jump font-mono-code text-[10px] font-bold px-2 py-0.5 rounded-full cursor-pointer transition hover:opacity-80" style="background: var(--accent-coral-soft); color: var(--accent-coral);">p. ${p}</button>`).join('')}
+          </div>`
+        : '';
+
+      const el = document.createElement('div');
+      el.className = 'flex items-start gap-2.5 stagger-in';
+      el.innerHTML = `
+        <div class="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 text-white font-bold text-xs shadow-sm" style="background: linear-gradient(135deg, var(--accent-coral), var(--accent-indigo));">AI</div>
+        <div class="rounded-2xl rounded-tl-sm px-4 py-3 max-w-[86%] text-sm border shadow-sm" style="background: var(--bg-surface-muted); border-color: var(--border-subtle);">
+          <div class="prose-chat">${mdToHtml(text)}</div>
+          ${citeHtml}
+          <div class="flex items-center gap-2 mt-2">
+            <button class="msg-copy text-[10px] font-semibold opacity-70 hover:opacity-100 cursor-pointer">Copy</button>
+            <button class="msg-speak text-[10px] font-semibold opacity-70 hover:opacity-100 cursor-pointer">🔊 Read Aloud</button>
+          </div>
+        </div>
+      `;
+      $('messagesList').appendChild(el);
+      el.querySelectorAll('.cite-jump').forEach(b => b.addEventListener('click', () => {
+        state.currentPage = Number(b.dataset.p);
+        switchTab('reader');
+      }));
+      el.querySelector('.msg-copy').addEventListener('click', () => {
+        navigator.clipboard?.writeText(text);
+        toast('Copied response!', 'teal');
+      });
+      el.querySelector('.msg-speak').addEventListener('click', () => {
+        if (!('speechSynthesis' in window)) return toast('TTS not supported', 'coral');
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text.replace(/[#*`]/g, ''));
+        speechSynthesis.speak(u);
+      });
+      $('chatScroll').scrollTop = $('chatScroll').scrollHeight;
+    }
+
+    function retrievePages(doc, query) {
+      const terms = query.toLowerCase().replace(/[^a-z0-9\s]/g, '').split(/\s+/).filter(w => w.length > 2);
+      const ranked = doc.pages.map(p => {
+        const lower = p.text.toLowerCase();
+        const score = terms.reduce((s, t) => s + ((lower.match(new RegExp(t, 'g')) || []).length * 2), 0);
+        return { p, score };
+      }).sort((a, b) => b.score - a.score);
+      const hits = ranked.filter(r => r.score > 0).slice(0, 3).map(r => r.p);
+      return hits.length ? hits : doc.pages.slice(0, 2);
+    }
+
+    async function askAI(query) {
+      const doc = getActiveDoc();
+      if (!doc) return toast('Please upload a PDF or load the Demo Handbook first!', 'coral');
+
+      state.isThinking = true;
+      const typing = document.createElement('div');
+      typing.id = 'typingRow';
+      typing.className = 'flex items-center gap-2.5';
+      typing.innerHTML = `<div class="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold" style="background: var(--accent-indigo);">AI</div><div class="px-4 py-3 rounded-2xl flex items-center gap-1.5" style="background: var(--bg-surface-muted);"><span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span></div>`;
+      $('messagesList').appendChild(typing);
+      $('chatScroll').scrollTop = $('chatScroll').scrollHeight;
+
+      const pages = retrievePages(doc, query);
+      const citations = pages.map(p => p.num);
+      const context = pages.map(p => `[PAGE ${p.num}]\n${p.text.slice(0, 1500)}`).join('\n\n');
+
+      try {
+        const apiKey = state.userApiKey || "";
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: `Context from ${doc.name}:\n${context}\n\nQuestion: ${query}` }] }],
+            systemInstruction: { parts: [{ text: PERSONAS[state.persona].prompt }] },
+          })
+        });
+        if (!res.ok) throw new Error('API fallback');
+        const data = await res.json();
+        const ans = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        typing.remove();
+        addAIMessage(ans || localAnswer(doc, query, pages), citations);
+      } catch {
+        await new Promise(r => setTimeout(r, 520));
+        typing.remove();
+        addAIMessage(localAnswer(doc, query, pages), citations);
+      } finally {
+        state.isThinking = false;
+      }
+    }
+
+    function localAnswer(doc, query, pages) {
+      const q = query.toLowerCase();
+      if (q.includes('summar')) {
+        return `### ${PERSONAS[state.persona].label} Summary — ${doc.name}\n` +
+          pages.map(p => `- **Page ${p.num}:** ${p.text.replace(/\s+/g, ' ').slice(0, 190)}...`).join('\n');
+      }
+      const excerpt = pages[0]?.text.replace(/\s+/g, ' ').slice(0, 290) || '';
+      return `### Based on ${doc.name}\n> ${excerpt}...\n\nClick the page citation chip below to inspect the exact source section.`;
+    }
+
+    /* ------------------------------------------------------------------------
+       PDF READER
+       ------------------------------------------------------------------------ */
+    async function renderReader() {
+      const doc = getActiveDoc();
+      if (!doc) return;
+      state.currentPage = Math.max(1, Math.min(state.currentPage, doc.pages.length));
+      $('pageInput').value = state.currentPage;
+      $('pageTotalLabel').textContent = doc.pages.length;
+      $('zoomPct').textContent = `${Math.round(state.zoom * 100)}%`;
+
+      // Page thumbnail strip
+      $('pageStrip').innerHTML = doc.pages.map(p => `
+        <button data-pg="${p.num}" class="strip-btn p-2 rounded-xl text-left border transition cursor-pointer" style="background: ${p.num === state.currentPage ? 'var(--accent-coral-soft)' : 'var(--bg-surface)'}; border-color: ${p.num === state.currentPage ? 'var(--accent-coral)' : 'var(--border-subtle)'};">
+          <div class="font-mono-code text-[10px] font-bold">Page ${p.num}</div>
+          <div class="text-[9px] truncate mt-0.5" style="color: var(--text-muted);">${p.text.slice(0, 32)}...</div>
+        </button>
+      `).join('');
+      document.querySelectorAll('.strip-btn').forEach(b => b.addEventListener('click', () => {
+        state.currentPage = Number(b.dataset.pg);
+        renderReader();
+      }));
+
+      const q = $('readerSearchInput').value.trim();
+      $('readerSearchCount').textContent = '';
+
+      if (doc.pdfProxy && !q) {
+        $('styledPageCard').classList.add('hidden');
+        $('pdfCanvas').classList.remove('hidden');
+        const page = await doc.pdfProxy.getPage(state.currentPage);
+        const vp = page.getViewport({ scale: state.zoom * 1.1 });
+        const canvas = $('pdfCanvas');
+        canvas.width = vp.width;
+        canvas.height = vp.height;
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+      } else {
+        $('pdfCanvas').classList.add('hidden');
+        $('styledPageCard').classList.remove('hidden');
+        let txt = (doc.pages[state.currentPage - 1]?.text || '').replace(/</g, '&lt;');
+        if (q) {
+          const safe = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const matches = txt.match(new RegExp(safe, 'gi'));
+          $('readerSearchCount').textContent = matches ? `${matches.length}x` : '0';
+          txt = txt.replace(new RegExp(`(${safe})`, 'gi'), '<mark class="search-hl">$1</mark>');
+        }
+        $('styledPageCard').innerHTML = `<div class="font-mono-code text-[11px] uppercase tracking-wider mb-4 pb-2 border-b" style="color: var(--accent-coral); border-color: var(--border-subtle);">Page ${state.currentPage} of ${doc.pages.length} · ${doc.name}</div>${txt}`;
+      }
+    }
+
+    /* ------------------------------------------------------------------------
+       KEY INSIGHTS BENTO DASHBOARD
+       ------------------------------------------------------------------------ */
+    function renderInsights() {
+      const doc = getActiveDoc();
+      if (!doc) return;
+
+      $('insightSummary').innerHTML = mdToHtml(
+        `**${doc.name}** spans **${doc.pages.length} pages** (${doc.totalWords.toLocaleString()} words). ` +
+        doc.pages.slice(0, 2).map(p => p.text.replace(/\s+/g, ' ').slice(0, 180)).join(' ... ') + '...'
+      );
+
+      const topics = [
+        { name: 'Core Concepts', pct: 42, color: 'var(--accent-coral)' },
+        { name: 'Metrics & Benchmarks', pct: 28, color: 'var(--accent-indigo)' },
+        { name: 'Recommendations', pct: 19, color: 'var(--accent-teal)' },
+        { name: 'Glossary / Reference', pct: 11, color: '#F59E0B' },
+      ];
+      $('insightTopics').innerHTML = topics.map(t => `
+        <div>
+          <div class="flex justify-between text-xs font-semibold mb-1"><span>${t.name}</span><span class="font-mono-code">${t.pct}%</span></div>
+          <div class="w-full h-2 rounded-full overflow-hidden" style="background: var(--bg-surface-muted);">
+            <div class="h-full rounded-full transition-all duration-700" style="width:${t.pct}%; background:${t.color};"></div>
+          </div>
+        </div>
+      `).join('');
+
+      const bullets = doc.pages.map(p => {
+        const line = p.text.split(/[.!?\n]/).find(l => l.trim().length > 35) || p.text.slice(0, 90);
+        return `<li class="flex gap-2.5 items-start"><span class="font-mono-code text-[10px] font-bold px-2 py-0.5 rounded-full mt-0.5 flex-shrink-0" style="background: var(--accent-teal-soft); color: var(--accent-teal);">p.${p.num}</span><span>${line.trim()}.</span></li>`;
+      }).join('');
+      $('insightTakeaways').innerHTML = bullets;
+
+      const terms = [
+        { term: 'Edge AI', def: 'On-device inference reducing cloud bandwidth & latency.' },
+        { term: 'RAG Pipeline', def: 'Grounding LLM answers directly in retrieved PDF pages.' },
+        { term: 'ISRU / Resources', def: 'Utilizing local materials to sustain remote operations.' },
+        { term: 'Quantization', def: 'Compressing neural weights for faster, efficient execution.' },
+      ];
+      $('insightGlossary').innerHTML = terms.map(t => `
+        <div class="p-3 rounded-2xl border" style="background: var(--bg-surface-muted); border-color: var(--border-subtle);">
+          <div class="font-display font-bold text-xs mb-1" style="color: var(--accent-indigo);">${t.term}</div>
+          <div class="text-[11px]" style="color: var(--text-secondary);">${t.def}</div>
+        </div>
+      `).join('');
+    }
+
+    /* ------------------------------------------------------------------------
+       3D FLASHCARDS
+       ------------------------------------------------------------------------ */
+    function buildFlashcards(doc) {
+      if (!doc) { state.flashcards = []; return; }
+      state.flashcards = doc.pages.map((p, i) => {
+        const sentences = p.text.replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/).filter(s => s.length > 30);
+        return {
+          q: `What is the main takeaway from Page ${p.num} of ${doc.name.slice(0, 26)}?`,
+          a: sentences[0] || p.text.slice(0, 180),
+          page: p.num,
+        };
+      });
+      if (state.flashcards.length < 3 && doc.pages[0]) {
+        state.flashcards.push({
+          q: `How many total words are indexed in ${doc.name}?`,
+          a: `Approximately ${doc.totalWords.toLocaleString()} words across ${doc.pages.length} page(s).`,
+          page: 1,
+        });
+      }
+      state.fcIndex = 0;
+      state.fcMastered = 0;
+    }
+
+    function renderFlashcard() {
+      const total = state.flashcards.length;
+      if (!total) return;
+      const card = state.flashcards[state.fcIndex % total];
+      $('flashcardInner').classList.remove('is-flipped');
+      $('fcFrontText').textContent = card.q;
+      $('fcBackText').textContent = card.a;
+      $('fcCardNum').textContent = `#${(state.fcIndex % total) + 1}`;
+      $('fcCitePage').textContent = `p. ${card.page}`;
+      $('fcProgressLabel').textContent = `${state.fcMastered} / ${total} mastered`;
+      $('fcProgressBar').style.width = `${Math.min(100, Math.round((state.fcMastered / total) * 100))}%`;
+    }
+
+    /* ------------------------------------------------------------------------
+       DRAWER & EVENTS
+       ------------------------------------------------------------------------ */
+    function closeDrawer() {
+      $('libraryDrawer').classList.add('-translate-x-full');
+      $('drawerBackdrop').classList.add('hidden');
+    }
+
+    function initEvents() {
+      // Theme Toggle
+      $('themeToggleBtn').addEventListener('click', () => {
+        const isDark = document.documentElement.dataset.theme === 'dark';
+        document.documentElement.dataset.theme = isDark ? 'light' : 'dark';
+        $('themeIconSun').classList.toggle('hidden', isDark);
+        $('themeIconMoon').classList.toggle('hidden', !isDark);
+        toast(isDark ? 'Paper Light Mode' : 'Midnight Ink Mode', 'indigo');
+      });
+
+      // Tabs
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+      window.addEventListener('resize', updateTabPill);
+
+      // Drawer
+      $('toggleDrawerBtn').addEventListener('click', () => {
+        $('libraryDrawer').classList.remove('-translate-x-full');
+        $('drawerBackdrop').classList.remove('hidden');
+      });
+      $('closeDrawerBtn').addEventListener('click', closeDrawer);
+      $('drawerBackdrop').addEventListener('click', closeDrawer);
+
+      // Uploads & Demo
+      $('topUploadBtn').addEventListener('click', () => $('fileInput').click());
+      $('heroUploadBtn').addEventListener('click', () => $('fileInput').click());
+      $('dropzone').addEventListener('click', () => $('fileInput').click());
+      $('fileInput').addEventListener('change', (e) => handleFiles(e.target.files));
+      $('dropzone').addEventListener('dragover', (e) => { e.preventDefault(); $('dropzone').style.borderColor = 'var(--accent-coral)'; });
+      $('dropzone').addEventListener('dragleave', () => { $('dropzone').style.borderColor = 'var(--border-strong)'; });
+      $('dropzone').addEventListener('drop', (e) => { e.preventDefault(); $('dropzone').style.borderColor = 'var(--border-strong)'; handleFiles(e.dataTransfer.files); });
+
+      $('loadDemoBtn').addEventListener('click', () => { loadDemoHandbook(); closeDrawer(); });
+      $('heroDemoBtn').addEventListener('click', loadDemoHandbook);
+      $('heroStack').addEventListener('click', loadDemoHandbook);
+
+      // Personas
+      document.querySelectorAll('.persona-pill').forEach(p => {
+        p.addEventListener('click', () => {
+          state.persona = p.dataset.persona;
+          document.querySelectorAll('.persona-pill').forEach(x => {
+            x.style.background = '';
+            x.style.color = '';
+            x.classList.add('btn-soft');
+          });
+          p.classList.remove('btn-soft');
+          p.style.background = 'var(--accent-coral)';
+          p.style.color = '#fff';
+          toast(`Persona: ${PERSONAS[state.persona].label}`, 'coral');
+        });
+      });
+
+      // Chat
+      const submit = () => {
+        const val = $('chatInput').value.trim();
+        if (!val || state.isThinking) return;
+        $('chatInput').value = '';
+        addUserMessage(val);
+        askAI(val);
+      };
+      $('sendBtn').addEventListener('click', submit);
+      $('chatInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); }
+      });
+      document.querySelectorAll('.quick-chip').forEach(c => c.addEventListener('click', () => {
+        $('chatInput').value = c.dataset.q;
+        submit();
+      }));
+
+      // Voice Input
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (SR) {
+        const rec = new SR();
+        rec.lang = 'en-US';
+        rec.onstart = () => $('voiceInputBtn').classList.add('mic-active');
+        rec.onend = () => $('voiceInputBtn').classList.remove('mic-active');
+        rec.onresult = (e) => {
+          $('chatInput').value = e.results[0][0].transcript;
+          $('chatInput').focus();
+        };
+        $('voiceInputBtn').addEventListener('click', () => rec.start());
+      } else {
+        $('voiceInputBtn').addEventListener('click', () => toast('Voice input not supported', 'coral'));
+      }
+
+      // Export & Clear
+      $('exportChatBtn').addEventListener('click', () => {
+        if (!state.messages.length) return toast('Nothing to export yet', 'coral');
+        const txt = state.messages.map(m => `${m.role.toUpperCase()}:\n${m.text}\n`).join('\n---\n');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain' }));
+        a.download = `PDF_CHATBOT_Chat_${Date.now()}.txt`;
+        a.click();
+      });
+      $('clearChatBtn').addEventListener('click', () => {
+        state.messages = [];
+        $('messagesList').innerHTML = '';
+        if (!getActiveDoc()) $('chatHero').classList.remove('hidden');
+      });
+
+      // PDF Reader Controls
+      $('prevPageBtn').addEventListener('click', () => { state.currentPage--; renderReader(); });
+      $('nextPageBtn').addEventListener('click', () => { state.currentPage++; renderReader(); });
+      $('pageInput').addEventListener('change', () => { state.currentPage = Number($('pageInput').value) || 1; renderReader(); });
+      $('zoomInBtn').addEventListener('click', () => { state.zoom = Math.min(2, state.zoom + 0.15); renderReader(); });
+      $('zoomOutBtn').addEventListener('click', () => { state.zoom = Math.max(0.6, state.zoom - 0.15); renderReader(); });
+      $('readerSearchInput').addEventListener('input', renderReader);
+      $('askAboutPageBtn').addEventListener('click', () => {
+        switchTab('chat');
+        $('chatInput').value = `Explain the key details on page ${state.currentPage} in simple bullet points.`;
+        $('chatInput').focus();
+      });
+
+      // Insights
+      $('regenInsightsBtn').addEventListener('click', () => { renderInsights(); toast('Insights refreshed!', 'teal'); });
+
+      // Flashcards
+      $('flashcardInner').addEventListener('click', () => $('flashcardInner').classList.toggle('is-flipped'));
+      $('fcFlipBtn').addEventListener('click', () => $('flashcardInner').classList.toggle('is-flipped'));
+      $('fcGotItBtn').addEventListener('click', () => {
+        if (!state.flashcards.length) return;
+        state.fcMastered = Math.min(state.flashcards.length, state.fcMastered + 1);
+        state.fcIndex++;
+        if (state.fcMastered === state.flashcards.length) {
+          launchConfetti();
+          toast('Deck complete! Amazing job!', 'teal');
+        }
+        renderFlashcard();
+      });
+      $('fcReviewBtn').addEventListener('click', () => { state.fcIndex++; renderFlashcard(); });
+      $('shuffleCardsBtn').addEventListener('click', () => {
+        state.flashcards.sort(() => Math.random() - 0.5);
+        state.fcIndex = 0;
+        renderFlashcard();
+        toast('Deck shuffled!', 'indigo');
+      });
+      $('regenCardsBtn').addEventListener('click', () => { buildFlashcards(getActiveDoc()); renderFlashcard(); });
+
+      // Settings Modal
+      $('settingsBtn').addEventListener('click', () => { $('settingsModal').classList.remove('hidden'); $('settingsModal').classList.add('flex'); });
+      $('closeSettingsBtn').addEventListener('click', () => { $('settingsModal').classList.add('hidden'); $('settingsModal').classList.remove('flex'); });
+      $('saveApiKeyBtn').addEventListener('click', () => {
+        state.userApiKey = $('apiKeyInput').value.trim();
+        $('closeSettingsBtn').click();
+        toast('API settings saved!', 'teal');
+      });
+      $('clearApiKeyBtn').addEventListener('click', () => {
+        state.userApiKey = '';
+        $('apiKeyInput').value = '';
+        toast('Cleared API key (using runtime/local fallback)', 'indigo');
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initEvents();
+      renderDocList();
+      setTimeout(updateTabPill, 60);
+    });
+  </script>
+</body>
+</html>
